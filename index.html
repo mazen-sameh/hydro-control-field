@@ -1,373 +1,594 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head>
-<script>if(/[?&]mode=client/.test(location.search)){window.CLIENT_MODE=1;fetch('client.html').then(function(r){return r.text()}).then(function(t){document.open();document.write(t);document.close()})}</script><meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hydro Control</title>
-<style>
-*{box-sizing:border-box}
-body{margin:0;font-family:Tahoma,Arial,sans-serif;background:#eef2f6;color:#1e293b;font-size:15px}
-button,input,select,textarea{font:inherit}
-.hd{background:linear-gradient(90deg,#075985,#0e7490);color:#fff;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.hd h1{margin:0;font-size:18px}.hd small{opacity:.85;font-size:12px}
-.wrap{max-width:760px;margin:0 auto;padding:10px}
-.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;background:#fff;padding:6px;border-radius:14px;margin:4px 0 10px;border:1px solid #dbe3ec;position:sticky;top:0;z-index:5}
-.tab{border:0;background:none;padding:10px 2px;border-radius:10px;font-weight:700;font-size:12.5px;color:#475569}
-.tab.on{background:#0284c7;color:#fff}
-.card{background:#fff;border:1px solid #dbe3ec;border-radius:14px;padding:12px;margin-bottom:10px}
-label{display:block;font-weight:700;font-size:13px;margin:10px 0 4px}
-label i{font-weight:400;color:#94a3b8;font-style:normal;font-size:11px}
-input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:10px;background:#fff}
-input:focus,select:focus,textarea:focus{outline:2px solid #38bdf8;border-color:#38bdf8}
-.ltr{direction:ltr;text-align:right}
-.btn{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:#0284c7;color:#fff;cursor:pointer}
-.btn.g{background:#059669}.btn.r{background:#e11d48}.btn.s{background:#e2e8f0;color:#334155}.btn.sm{padding:8px 11px;font-size:13px}
-.btn:disabled{opacity:.5}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row>*{flex:1}.row>.fix{flex:0 0 auto}
-.day{margin:14px 2px 6px;font-weight:800;color:#075985;display:flex;justify-content:space-between}
-.day span{background:#e0f2fe;border-radius:999px;padding:1px 10px;font-size:13px}
-.day.late{color:#be123c}.day.late span{background:#ffe4e6}
-.ph{font-weight:800;font-size:17px;direction:ltr;text-align:right}
-.mut{color:#64748b;font-size:13px}
-.tag{display:inline-block;background:#f1f5f9;border-radius:8px;padding:2px 8px;font-size:12px;margin-inline-end:4px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:6px}
-.chip{flex:0 0 auto;border:1px solid #cbd5e1;background:#fff;border-radius:999px;padding:7px 12px;font-size:13px;font-weight:700;color:#334155}
-.chip.on{background:#0284c7;color:#fff;border-color:#0284c7}
-.big{font-size:22px;font-weight:800}
-.pos{color:#be123c}.neg{color:#059669}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:7px 4px;text-align:right;border-bottom:1px solid #eef2f6}
-.modal{position:fixed;inset:0;background:rgba(15,23,42,.6);display:none;align-items:center;justify-content:center;padding:14px;z-index:20}
-.modal.on{display:flex}.modal>div{background:#fff;border-radius:16px;padding:16px;width:100%;max-width:420px;max-height:92vh;overflow:auto}
-.err{color:#be123c;font-size:13px;margin-top:8px;min-height:18px}
-.toast{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:9px 16px;border-radius:999px;font-size:13px;z-index:30;display:none}
-a{color:#0369a1}
-</style></head><body>
-<div id="lock" class="modal on"><div>
- <h2 style="margin:0 0 4px">هايدرو كنترول</h2>
- <div id="lockMsg" class="mut">جارى التحميل...</div>
- <input id="un" placeholder="اسم المستخدم" autocomplete="username" style="margin-top:10px;display:none">
- <input id="sc" placeholder="كود التفعيل" autocapitalize="characters" style="margin-top:10px;display:none">
- <input id="pw" type="password" placeholder="كلمة السر" autocomplete="current-password" style="margin-top:8px">
- <input id="pw2" type="password" placeholder="اكتب كلمة السر تانى" style="margin-top:8px;display:none">
- <button class="btn" id="lockBtn" style="width:100%;margin-top:10px" type="button">دخول</button>
- <div id="lockErr" class="err"></div>
-</div></div>
-
-<div class="hd"><div><h1>هايدرو كنترول</h1><small id="todayLbl"></small></div>
- <div class="row" style="flex:0 0 auto"><button class="btn s sm" id="refresh" type="button">تحديث</button><button class="btn s sm" id="logout" type="button">خروج</button></div></div>
-<div class="wrap">
- <div class="tabs">
-  <button class="tab on" data-t="add" type="button">+ عميل</button>
-  <button class="tab" data-t="req" type="button">الطلبات <span id="nR"></span></button>
-  <button class="tab" data-t="pending" type="button">لسه هتتم <span id="nP"></span></button>
-  <button class="tab" data-t="techs" type="button">الفنيين</button>
-  <button class="tab" data-t="done" type="button">اللى خلصت <span id="nD"></span></button>
- </div>
-
- <div id="v-add" class="card">
-  <label>رقم التليفون *</label><input id="fPhone" type="tel" class="ltr" placeholder="01xxxxxxxxx">
-  <label>اسم العميل <i>(اختيارى)</i></label><input id="fName">
-  <label>العنوان <i>(اختيارى)</i></label><input id="fAddr">
-  <label>لوكيشن (رابط خرايط) <i>(اختيارى)</i></label><input id="fLoc" class="ltr" placeholder="https://maps.app.goo.gl/...">
-  <div class="row"><div><label>الفنى</label><select id="fTech"></select></div>
-   <div><label>التاريخ <span id="fDay" class="tag"></span></label><input id="fDate" type="date"></div></div>
-  <label>الوقت <i>(اختيارى)</i></label><input id="fTime" placeholder="مثلا ٢ الظهر">
-  <label>ملاحظات <i>(اختيارى)</i></label><input id="fNotes">
-  <button class="btn" id="fSave" type="button" style="width:100%;margin-top:14px">حفظ الميعاد</button>
-  <div id="fErr" class="err"></div>
- </div>
-
- <div id="v-req" style="display:none"><div id="rList"></div></div>
-
- <div id="v-pending" style="display:none">
-  <input id="qP" placeholder="دور برقم التليفون أو العنوان أو الاسم" style="margin-bottom:8px">
-  <div class="row" style="margin-bottom:8px"><select id="fpTech"></select></div>
-  <div id="chips" class="chips"></div>
-  <div id="pList"></div>
- </div>
-
- <div id="v-techs" style="display:none">
-  <div class="card row"><input id="newTech" placeholder="اسم فنى جديد"><button class="btn sm fix" id="addTech" type="button">+ إضافة فنى</button></div>
-  <div id="tList"></div>
-  <div class="card"><b>سجل التصفير</b><div style="overflow-x:auto"><table><thead><tr><th>الفنى</th><th>اتحصل</th><th>تكلفة</th><th>دفع</th><th>عليه</th><th>التاريخ</th></tr></thead><tbody id="sBody"></tbody></table></div></div>
-  <div class="card"><b>كلمة سر الأدمن</b><input id="apOld" type="password" placeholder="الحالية" style="margin-top:8px"><input id="apNew" type="password" placeholder="الجديدة (٨ على الأقل)" style="margin-top:8px"><button class="btn sm" id="apBtn" type="button" style="margin-top:8px">تغيير</button></div>
- </div>
-
- <div id="v-done" style="display:none">
-  <div class="row" style="margin-bottom:8px"><input id="qD" placeholder="دور برقم التليفون أو العنوان أو الاسم"><a class="btn g sm fix" id="xl" target="_blank" rel="noopener" style="text-decoration:none">تحميل Excel</a></div>
-  <div class="mut" style="margin:0 2px 8px">زرار Excel بيفتح الملف فى جوجل: لازم تكون فاتح جوجل بنفس الحساب.</div>
-  <div id="dList"></div>
- </div>
-</div>
-
-<div id="m1" class="modal"><div>
- <h3 style="margin:0 0 4px">تم الحالة</h3><div id="m1Info" class="mut"></div>
- <label>أخدت كام من العميل؟</label><input id="mCol" type="number" inputmode="decimal" min="0" value="0">
- <label>كلّفت الفنى كام؟</label><input id="mCost" type="number" inputmode="decimal" min="0" value="0">
- <div class="card" style="background:#f0f9ff;margin-top:12px">عليه ليا: <b id="mNet" class="big">0</b></div>
- <div class="row"><button class="btn g" id="m1Ok" type="button">تأكيد</button><button class="btn s" id="m1No" type="button">إلغاء</button></div>
-</div></div>
-
-<div id="m2" class="modal"><div>
- <h3 style="margin:0 0 4px" id="m2T">تأكيد</h3><div id="m2Msg" class="mut" style="margin:6px 0 12px"></div>
- <div class="row"><button class="btn r" id="m2Ok" type="button">أيوه</button><button class="btn s" id="m2No" type="button">لأ</button></div>
-</div></div>
-
-<div id="m3" class="modal"><div>
- <h3 style="margin:0 0 4px">تعديل الحالة</h3>
- <div class="row"><div><label>الفنى</label><select id="eTech"></select></div><div><label>التاريخ</label><input id="eDate" type="date"></div></div>
- <label>الوقت</label><input id="eTime"><label>العنوان</label><input id="eAddr"><label>ملاحظات</label><input id="eNotes">
- <div class="row" style="margin-top:12px"><button class="btn" id="m3Ok" type="button">حفظ</button><button class="btn s" id="m3No" type="button">إلغاء</button></div>
-</div></div>
-<div id="toast" class="toast"></div>
-
-<script>
-if(window.CLIENT_MODE)throw 0;
-var DAYS=['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-var S={cases:[],techs:[],payments:[],settlements:[],requests:[]}, TOKEN=localStorage.getItem('hc_admin_token')||'', tab='add', dayF='all', busy=false;
-function $(i){return document.getElementById(i)}
-function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
-var ENDPOINT="";
-function run(fn,args){
-  var body=fn==='auth'?{op:'auth',action:args[0],a:args[1],b:args[2]}:{op:'api',token:args[0],action:args[1],data:args[2]};
-  return fetch(ENDPOINT,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(body)}).then(function(r){return r.json()})}
-function toast(m){var t=$('toast');t.textContent=m;t.style.display='block';setTimeout(function(){t.style.display='none'},2200)}
-function pad(n){return (n<10?'0':'')+n}
-function ymd(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
-function pd(s){var p=s.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
-function dayName(s){return s?DAYS[pd(s).getDay()]:''}
-function fdate(s){if(!s)return 'من غير تاريخ';var p=s.split('-');return dayName(s)+' '+(+p[2])+'/'+(+p[1])+'/'+p[0]}
-function money(n){n=Number(n)||0;return (Math.round(n*100)/100).toLocaleString('en-US')}
-var TODAY=ymd(new Date());
-
-// ---- auth ----
-function showApp(){
-  $('lock').classList.remove('on');
-}
-function lockUI(setupDone){
-  $('lock').classList.add('on');$('pw').value='';$('pw2').value='';$('sc').value='';
-  $('un').style.display=setupDone?'block':'none';
-  $('sc').style.display=setupDone?'none':'block';
-  $('pw2').style.display=setupDone?'none':'block';
-  $('lockMsg').textContent=setupDone?'اكتب اسم المستخدم وكلمة السر. الأدمن اسمه admin، والفنى اسمه زى ما الأدمن مسجله.':'أول مرة: اكتب كود التفعيل اللى ظهر فى سجل السكربت، وبعدين اعمل كلمة سر للأدمن (٨ على الأقل).';
-  $('lockBtn').textContent=setupDone?'دخول':'تفعيل ودخول';
-  $('lockBtn').onclick=function(){
-    var p=$('pw').value;$('lockErr').textContent='';
-    if(!setupDone&&p!==$('pw2').value){$('lockErr').textContent='كلمتين السر مش زى بعض.';return}
-    $('lockBtn').disabled=true;
-    var args=setupDone?['login',$('un').value,p]:['setup',$('sc').value,p];
-    run('auth',args).then(function(r){
-      $('lockBtn').disabled=false;
-      if(r.error){$('lockErr').textContent=r.error;return}
-      TOKEN=r.token;localStorage.setItem('hc_admin_token',TOKEN);load();
-    }).catch(function(){$('lockBtn').disabled=false;$('lockErr').textContent='مفيش اتصال، جرّب تانى.'});
-  };
-}
-function boot(){
-  if(TOKEN){load(true);return}
-  run('auth',['status','','']).then(function(r){lockUI(r.setupDone)}).catch(function(){$('lockMsg').textContent='مفيش اتصال بالسيرفر.'});
-}
-function logout(){TOKEN='';localStorage.removeItem('hc_admin_token');S={cases:[],techs:[],payments:[],settlements:[],requests:[]};$('lock').classList.add('on');boot()}
-function call(action,data){
-  if(busy)return Promise.reject();busy=true;
-  return run('api',[TOKEN,action,data||{}]).then(function(r){
-    busy=false;
-    if(r&&r.error==='auth'){TOKEN='';localStorage.removeItem('hc_admin_token');boot();throw 0}
-    if(r&&r.error){toast(r.error);throw r.error}
-    if(!r||r.role!=='admin'){TOKEN='';localStorage.removeItem('hc_admin_token');$('lock').classList.add('on');$('lockErr').textContent='الصفحة دى للأدمن بس. الفنيين لهم صفحتهم.';throw 0}
-    S=r;renderAll();return r;
-  },function(e){busy=false;toast('حصل خطأ فى الاتصال');throw e});
-}
-function load(first){
-  call('getAll').then(function(){showApp()}).catch(function(){});
-}
-
-// ---- helpers ----
-function match(c,q){q=q.trim().toLowerCase();if(!q)return true;
-  return [c.phone,c.address,c.name].join(' ').toLowerCase().indexOf(q)>=0}
-function techOpts(sel,cur,all){sel.textContent='';
-  if(all){var o=el('option',null,'كل الفنيين');o.value='';sel.appendChild(o)}
-  S.techs.forEach(function(t){var o=el('option',null,t.name);o.value=t.name;sel.appendChild(o)});
-  if(cur!==undefined)sel.value=cur}
-function digits(p){return String(p).replace(/[^0-9]/g,'')}
-function waNum(p){var d=digits(p);if(d.indexOf('00')===0)d=d.slice(2);else if(d.charAt(0)==='0')d='20'+d.slice(1);return d}
-function link(txt,href,cls){var a=el('a','btn sm '+(cls||'s'),txt);a.href=href;a.target='_blank';a.rel='noopener';a.style.textDecoration='none';return a}
-function ask(title,msg,ok){$('m2T').textContent=title;$('m2Msg').textContent=msg;$('m2').classList.add('on');
-  $('m2Ok').onclick=function(){$('m2').classList.remove('on');ok()};$('m2No').onclick=function(){$('m2').classList.remove('on')}}
-
-// ---- add ----
-function resetForm(){['fPhone','fName','fAddr','fLoc','fTime','fNotes'].forEach(function(i){$(i).value=''});$('fDate').value=TODAY;$('fDay').textContent=dayName(TODAY)}
-$('fDate').onchange=function(){$('fDay').textContent=dayName(this.value)};
-$('fSave').onclick=function(){
-  $('fErr').textContent='';
-  if(!$('fPhone').value.trim()){$('fErr').textContent='رقم التليفون مطلوب.';return}
-  call('addCase',{phone:$('fPhone').value,name:$('fName').value,address:$('fAddr').value,location:$('fLoc').value,
-   tech:$('fTech').value,date:$('fDate').value,time:$('fTime').value,notes:$('fNotes').value}).then(function(){toast('اتحفظ');resetForm()}).catch(function(){});
-};
-
-// ---- pending ----
-function renderPending(){
-  var q=$('qP').value, tf=$('fpTech').value;
-  var all=S.cases.filter(function(c){return c.status==='pending'&&(!tf||c.tech===tf)&&match(c,q)});
-  all.sort(function(a,b){return (a.date||'9999').localeCompare(b.date||'9999')||(a.createdAt||'').localeCompare(b.createdAt||'')});
-  var days=[],cnt={};all.forEach(function(c){var k=c.date||'';if(!(k in cnt)){cnt[k]=0;days.push(k)}cnt[k]++});
-  if(dayF!=='all'&&!(dayF in cnt))dayF='all';
-  var ch=$('chips');ch.textContent='';
-  var a=el('button','chip'+(dayF==='all'?' on':''),'الكل ('+all.length+')');a.type='button';a.onclick=function(){dayF='all';renderPending()};ch.appendChild(a);
-  days.forEach(function(k){var b=el('button','chip'+(dayF===k?' on':''),(k?dayName(k)+' '+(+k.split('-')[2])+'/'+(+k.split('-')[1]):'بدون تاريخ')+' ('+cnt[k]+')');
-    b.type='button';b.onclick=function(){dayF=k;renderPending()};ch.appendChild(b)});
-  var L=$('pList');L.textContent='';
-  if(!all.length){L.appendChild(el('div','card mut','مفيش حالات.'));return}
-  days.forEach(function(k){
-    if(dayF!=='all'&&dayF!==k)return;
-    var late=k&&k<TODAY;
-    var h=el('div','day'+(late?' late':''));
-    h.appendChild(el('b',null,fdate(k)+(k===TODAY?' (النهاردة)':late?' (فات)':'')));h.appendChild(el('span',null,cnt[k]+' حالة'));L.appendChild(h);
-    all.filter(function(c){return (c.date||'')===k}).forEach(function(c){L.appendChild(caseCard(c))});
-  });
-}
-function caseCard(c){
-  var d=el('div','card');
-  d.appendChild(el('div','ph',c.phone));
-  if(c.name)d.appendChild(el('div',null,c.name));
-  if(c.address)d.appendChild(el('div','mut',c.address));
-  var t=el('div');t.style.margin='6px 0';
-  if(c.tech)t.appendChild(el('span','tag','الفنى: '+c.tech));
-  if(c.time)t.appendChild(el('span','tag',c.time));d.appendChild(t);
-  if(c.notes)d.appendChild(el('div','mut',c.notes));
-  var r=el('div','row');r.style.marginTop='8px';
-  r.appendChild(link('اتصال','tel:'+c.phone));
-  r.appendChild(link('واتساب','https://wa.me/'+waNum(c.phone)));
-  if(/^https?:\/\//i.test(c.location))r.appendChild(link('اللوكيشن',c.location));
-  d.appendChild(r);
-  var r2=el('div','row');r2.style.marginTop='8px';
-  var b1=el('button','btn g sm','تم');b1.type='button';b1.onclick=function(){openDone(c)};
-  var b2=el('button','btn s sm','تعديل');b2.type='button';b2.onclick=function(){openEdit(c)};
-  var b3=el('button','btn r sm','إلغاء الميعاد');b3.type='button';b3.onclick=function(){ask('إلغاء الميعاد','تلغى ميعاد '+c.phone+'؟',function(){call('cancelCase',{id:c.id}).catch(function(){})})};
-  r2.appendChild(b1);r2.appendChild(b2);r2.appendChild(b3);d.appendChild(r2);return d;
-}
-var curCase=null;
-function openDone(c){curCase=c;$('m1Info').textContent=c.phone+(c.name?' - '+c.name:'');$('mCol').value=0;$('mCost').value=0;$('mNet').textContent='0';$('m1').classList.add('on')}
-function calcNet(){$('mNet').textContent=money((+$('mCol').value||0)-(+$('mCost').value||0))}
-$('mCol').oninput=calcNet;$('mCost').oninput=calcNet;
-$('m1No').onclick=function(){$('m1').classList.remove('on')};
-$('m1Ok').onclick=function(){$('m1').classList.remove('on');call('completeCase',{id:curCase.id,collected:+$('mCol').value||0,cost:+$('mCost').value||0}).then(function(){toast('اتسجلت')}).catch(function(){})};
-function openEdit(c){curCase=c;techOpts($('eTech'),c.tech);$('eDate').value=c.date;$('eTime').value=c.time;$('eAddr').value=c.address;$('eNotes').value=c.notes;$('m3').classList.add('on')}
-$('m3No').onclick=function(){$('m3').classList.remove('on')};
-$('m3Ok').onclick=function(){$('m3').classList.remove('on');call('updateCase',{id:curCase.id,tech:$('eTech').value,date:$('eDate').value,time:$('eTime').value,address:$('eAddr').value,notes:$('eNotes').value}).then(function(){toast('اتعدل')}).catch(function(){})};
-
-// ---- techs ----
-function owed(tech){var o={col:0,cost:0,pay:0,n:0};
-  S.cases.forEach(function(c){if(c.tech===tech&&c.status==='done'&&c.settleId===''){o.col+=+c.collected||0;o.cost+=+c.cost||0;o.n++}});
-  S.payments.forEach(function(p){if(p.tech===tech&&p.settleId==='')o.pay+=+p.amount||0});
-  o.left=o.col-o.cost-o.pay;return o}
-function renderTechs(){
-  var L=$('tList');L.textContent='';
-  S.techs.forEach(function(tt){
-    var t=tt.name,o=owed(t),d=el('div','card');
-    d.appendChild(el('b',null,t));
-    d.appendChild(el('span','tag',tt.hasLogin?' عنده دخول':' مفيش دخول لسه'));
-    var g=el('div','row');g.style.margin='8px 0';
-    [['اتحصل ('+o.n+' حالة)',o.col],['تكلفة',o.cost],['دفعها ليا',o.pay]].forEach(function(x){var b=el('div');b.appendChild(el('div','mut',x[0]));b.appendChild(el('b',null,money(x[1])));g.appendChild(b)});
-    d.appendChild(g);
-    var rest=el('div');rest.appendChild(document.createTextNode(o.left>=0?'لسه عليه ليا: ':'أنا عليا له: '));
-    rest.appendChild(el('span','big '+(o.left>0?'pos':'neg'),money(Math.abs(o.left))));d.appendChild(rest);
-    var pr=el('div','row');pr.style.marginTop='10px';
-    var amt=el('input');amt.type='number';amt.inputMode='decimal';amt.placeholder='دخّل كام';amt.min='0';
-    var dt=el('input');dt.type='date';dt.value=TODAY;
-    pr.appendChild(amt);pr.appendChild(dt);d.appendChild(pr);
-    var note=el('input');note.placeholder='ملاحظة (اختيارى)';note.style.marginTop='6px';d.appendChild(note);
-    var ab=el('button','btn sm','+ سجّل مبلغ دخل');ab.type='button';ab.style.marginTop='8px';
-    ab.onclick=function(){if(!(+amt.value>0)){toast('اكتب المبلغ');return}call('addPayment',{tech:t,amount:+amt.value,date:dt.value,note:note.value}).then(function(){toast('اتسجل')}).catch(function(){})};
-    d.appendChild(ab);
-    var ps=S.payments.filter(function(p){return p.tech===t}).sort(function(a,b){return b.date.localeCompare(a.date)});
-    if(ps.length){
-      var tb=el('table');tb.style.marginTop='10px';
-      ps.forEach(function(p){var tr=el('tr');tr.appendChild(el('td',null,fdate(p.date)));tr.appendChild(el('td',null,money(p.amount)));
-        tr.appendChild(el('td','mut',(p.note||'')+(p.settleId?' (اتصفّى)':'')));
-        var td=el('td');if(!p.settleId){var x=el('button','btn s sm','حذف');x.type='button';x.onclick=function(){ask('حذف مبلغ','تمسح '+money(p.amount)+' بتاريخ '+fdate(p.date)+'؟',function(){call('deletePayment',{id:p.id}).catch(function(){})})};td.appendChild(x)}
-        tr.appendChild(td);tb.appendChild(tr)});
-      var tot=0;ps.forEach(function(p){tot+=+p.amount||0});
-      d.appendChild(tb);d.appendChild(el('div','mut','إجمالى اللى دخل (كل الفترات): '+money(tot)));
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>هايدرو كنترول — أمان الدار | بوابة الفني</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; }
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea { position: absolute; left: 0; top: 0; width: 100%; background: #fff; padding: 16px; }
     }
-    var zb=el('button','btn r sm','تصفير حساب '+t);zb.type='button';zb.style.marginTop='10px';
-    zb.onclick=function(){ask('تصفير الحساب','هيتقفل حساب '+t+' ويتسجل فى السجل. الباقى: '+money(o.left),function(){call('settleTech',{tech:t}).then(function(){toast('اتصفّر')}).catch(function(){})})};
-    d.appendChild(zb);
-    var lp=el('div','row');lp.style.marginTop='12px';
-    var pwi=el('input');pwi.type='password';pwi.placeholder='كلمة سر دخول الفنى (٦ على الأقل)';pwi.autocomplete='new-password';
-    var pwb=el('button','btn sm fix',tt.hasLogin?'غيّر كلمة السر':'اعمل دخول');pwb.type='button';
-    pwb.onclick=function(){if(pwi.value.length<6){toast('٦ على الأقل');return}call('setTechPassword',{tech:t,password:pwi.value}).then(function(){toast('اتحفظ')}).catch(function(){})};
-    lp.appendChild(pwi);lp.appendChild(pwb);d.appendChild(lp);
-    L.appendChild(d);
-  });
-  var B=$('sBody');B.textContent='';
-  S.settlements.slice().reverse().forEach(function(s){var tr=el('tr');
-    [s.tech,money(s.collected),money(s.cost),money(s.payments),money(s.owed),(s.date||'').slice(0,10)].forEach(function(v){tr.appendChild(el('td',null,v))});B.appendChild(tr)});
-}
-$('addTech').onclick=function(){var v=$('newTech').value.trim();if(!v)return;call('addTech',{name:v}).then(function(){$('newTech').value='';toast('اتضاف')}).catch(function(){})};
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
 
-// ---- done ----
-function renderDone(){
-  var q=$('qD').value,L=$('dList');L.textContent='';
-  var all=S.cases.filter(function(c){return c.status!=='pending'&&match(c,q)}).sort(function(a,b){return (b.completedAt||'').localeCompare(a.completedAt||'')});
-  if(!all.length){L.appendChild(el('div','card mut','مفيش حالات.'));return}
-  all.forEach(function(c){
-    var d=el('div','card');
-    var top=el('div','row');top.appendChild(el('div','ph',c.phone));
-    top.appendChild(el('span','tag '+'fix',c.status==='done'?'تمت':'اتلغت'));d.appendChild(top);
-    if(c.name)d.appendChild(el('div',null,c.name));
-    if(c.address)d.appendChild(el('div','mut',c.address));
-    var t=el('div');t.style.margin='6px 0';
-    t.appendChild(el('span','tag',fdate(c.date)));if(c.tech)t.appendChild(el('span','tag','الفنى: '+c.tech));d.appendChild(t);
-    if(c.status==='done')d.appendChild(el('div',null,'اتحصل '+money(c.collected)+' | تكلفة '+money(c.cost)+' | عليه '+money(c.net)+(c.settleId?' (اتصفّى)':'')));
-    var x=el('button','btn r sm','حذف');x.type='button';x.style.marginTop='8px';
-    x.onclick=function(){ask('حذف الحالة','تمسح حالة '+c.phone+' نهائى؟'+(c.status==='done'&&!c.settleId?' (هتتشال من حساب الفنى كمان)':''),function(){call('deleteCase',{id:c.id}).catch(function(){})})};
-    d.appendChild(x);L.appendChild(d);
-  });
-}
+  <div id="techLoginScreen" class="fixed inset-0 bg-[#071936]/95 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+      <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('tLoginFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
+      <div id="tLoginFallback" class="hidden w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
+      <h2 class="text-lg font-extrabold text-slate-800">بوابة الفني — هايدرو كنترول</h2>
+      <p class="text-xs text-slate-500 mt-1 mb-4">سجّل الدخول بحساب الفني الخاص بك</p>
+      <form onsubmit="handleTechLogin(event)" class="space-y-3 text-right">
+        <input type="text" id="techUserInput" required autocomplete="username" placeholder="اسم المستخدم" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
+        <input type="password" id="techPassInput" required autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
+        <button type="submit" id="techLoginBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول</button>
+      </form>
+      <p id="techLoginError" class="text-xs text-rose-600 font-bold mt-2.5 hidden"></p>
+    </div>
+  </div>
 
-function renderAll(){
-  $('nR').textContent='('+S.requests.filter(function(r){return r.status==='new'}).length+')';
-  $('nP').textContent='('+S.cases.filter(function(c){return c.status==='pending'}).length+')';
-  $('nD').textContent='('+S.cases.filter(function(c){return c.status!=='pending'}).length+')';
-  var cur=$('fTech').value;techOpts($('fTech'),cur||undefined);
-  var cf=$('fpTech').value;techOpts($('fpTech'),cf,true);
-  if(S.xlsxUrl)$('xl').href=S.xlsxUrl;
-  var todayN=S.cases.filter(function(c){return c.status==='pending'&&c.date===TODAY}).length;
-  $('todayLbl').textContent=fdate(TODAY)+' - النهاردة '+todayN+' حالة';
-  renderPending();renderTechs();renderDone();renderReq();
-}
-function setTab(t){tab=t;['add','req','pending','techs','done'].forEach(function(k){$('v-'+k).style.display=k===t?'block':'none'});
-  Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.classList.toggle('on',b.dataset.t===t)})}
-Array.prototype.forEach.call(document.querySelectorAll('.tab'),function(b){b.onclick=function(){setTab(b.dataset.t)}});
-$('qP').oninput=renderPending;$('qD').oninput=renderDone;$('fpTech').onchange=renderPending;
-$('logout').onclick=logout;
-$('refresh').onclick=function(){call('getAll').then(function(){toast('اتحدّث')}).catch(function(){})};
+  <div id="techApp" class="hidden min-h-screen bg-slate-100">
+    <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('tHdrFallback').classList.remove('hidden');" class="w-12 h-12 object-contain rounded-xl bg-white/5 p-1">
+          <div id="tHdrFallback" class="hidden w-11 h-11 bg-white/15 rounded-2xl flex items-center justify-center text-lg font-extrabold">HC</div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold">هايدرو كنترول — أمان الدار</h1>
+            <p class="text-[11px] text-sky-200">الفني: <strong id="techNameBadge" class="text-white">--</strong> • مواعيد اليوم</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="loadTechCases()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">تحديث اليوم</button>
+          <button type="button" onclick="logoutTech()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition">خروج</button>
+        </div>
+      </div>
+    </header>
 
-// ---- requests (from the public client form) ----
-function slotLabel(id){var r=(S.slots||[]).filter(function(x){return x.id===id})[0];return r?r.label:id}
-function renderReq(){
-  var L=$('rList');L.textContent='';
-  var all=S.requests.filter(function(r){return r.status==='new'}).sort(function(a,b){return (a.date+a.slot).localeCompare(b.date+b.slot)});
-  if(!all.length){L.appendChild(el('div','card mut','مفيش طلبات جديدة من الفورم.'));return}
-  all.forEach(function(r){
-    var d=el('div','card');d.appendChild(el('div','ph',r.phone));
-    if(r.name)d.appendChild(el('div',null,r.name));
-    if(r.address)d.appendChild(el('div','mut',r.address));
-    var t=el('div');t.style.margin='6px 0';t.appendChild(el('span','tag',fdate(r.date)));t.appendChild(el('span','tag',slotLabel(r.slot)));d.appendChild(t);
-    if(r.notes)d.appendChild(el('div','mut',r.notes));
-    var row=el('div','row');row.style.marginTop='8px';
-    row.appendChild(link('اتصال','tel:'+r.phone));row.appendChild(link('واتساب','https://wa.me/'+waNum(r.phone)));
-    if(/^https:\/\//i.test(r.location))row.appendChild(link('اللوكيشن',r.location));
-    d.appendChild(row);
-    var sel=el('select');techOpts(sel,undefined);sel.style.marginTop='8px';d.appendChild(sel);
-    var r2=el('div','row');r2.style.marginTop='8px';
-    var ok=el('button','btn g sm','حوّل لحالة');ok.type='button';ok.onclick=function(){call('requestToCase',{id:r.id,tech:sel.value}).then(function(){toast('اتحولت لحالة')}).catch(function(){})};
-    var no=el('button','btn r sm','رفض');no.type='button';no.onclick=function(){ask('رفض الطلب','ترفض طلب '+r.phone+'؟',function(){call('rejectRequest',{id:r.id}).catch(function(){})})};
-    r2.appendChild(ok);r2.appendChild(no);d.appendChild(r2);L.appendChild(d);
-  });
-}
-$('apBtn').onclick=function(){call('changeAdminPassword',{old:$('apOld').value,password:$('apNew').value}).then(function(){$('apOld').value='';$('apNew').value='';toast('اتغيرت')}).catch(function(){})};
+    <main class="max-w-4xl mx-auto px-4 mt-5 space-y-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-slate-500 font-bold">الفني المسجل</div>
+          <div id="lockedTechTitle" class="text-base font-extrabold text-[#071936] mt-0.5">--</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="techDayPicker" class="text-xs font-bold text-slate-600">اليوم:</label>
+          <input type="date" id="techDayPicker" onchange="renderDayCases()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+          <span id="techDayArBadge" class="bg-sky-50 text-sky-900 border border-sky-200 font-bold text-xs px-3 py-2 rounded-xl">--</span>
+        </div>
+      </div>
 
-resetForm();boot();
-</script></body></html>
+      <div id="techCasesList" class="space-y-3"></div>
+    </main>
+  </div>
+
+  <div id="techReportModal" class="fixed inset-0 bg-slate-900/70 z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden my-auto border border-sky-100">
+      <div class="bg-[#071936] text-white p-4 sm:p-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('repLogoFallback').classList.remove('hidden');" class="w-14 h-14 object-contain rounded-2xl bg-white/5 p-1">
+          <div id="repLogoFallback" class="hidden w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center text-xl font-extrabold">HC</div>
+          <div>
+            <div class="text-base sm:text-lg font-extrabold">HYDRO CONTROL • أمان الدار</div>
+            <div class="text-xs text-sky-200">تقرير فحص وإتمام زيارة عميل</div>
+          </div>
+        </div>
+        <button type="button" onclick="closeReportModal()" class="text-white/80 hover:text-white font-bold text-xl px-2">✕</button>
+      </div>
+
+      <form onsubmit="submitTechReport(event)" class="p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="trCaseId">
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div><span class="text-slate-500">العميل:</span> <strong id="trClientName" class="text-slate-800 mr-1"></strong></div>
+          <div><span class="text-slate-500">رقم العميل:</span> <strong id="trClientPhone" dir="ltr" class="text-sky-700 mr-1"></strong></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">اسم الفني</label>
+            <input type="text" id="trTechName" readonly class="w-full border border-slate-200 bg-slate-100 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">التاريخ</label>
+            <input type="date" id="trDate" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">الوقت</label>
+            <input type="text" id="trTime" maxlength="30" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <label class="block font-extrabold text-slate-800">خانات الفحص (صح / غلط)</label>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">التغذية سخن</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkHot" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkHot" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblHot" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">التغذية بارد</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkCold" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkCold" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblCold" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">الصرف</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkDrain" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkDrain" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblDrain" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">ملاحظات الفني</label>
+          <textarea id="trNotes" rows="3" maxlength="500" placeholder="اكتب ملاحظات الفحص ومكان التسريب إن وجد..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" onclick="printReportPDF()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-3 rounded-xl transition">تقرير PDF</button>
+          <button type="button" onclick="saveReportImage()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-3 rounded-xl transition">تقرير صورة (PNG)</button>
+        </div>
+
+        <button type="submit" id="trSubmitBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl shadow-md transition">
+          إرسال للعميل على رقمه وإنهاء الحالة
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="printArea" class="hidden"></div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
+    const TOKEN_STORAGE_KEY = "hc_tech_session_token";
+
+    let techName = "";
+    let casesList = [];
+
+    document.getElementById('techDayPicker').value = getTodayISO();
+
+    const savedSession = readTokenSession();
+    if (savedSession && savedSession.token) {
+      techName = savedSession.techName || "";
+      showTechApp();
+      loadTechCases();
+    }
+
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getArabicDay(iso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      return days[new Date(y, m - 1, d).getDay()] || '';
+    }
+
+    function saveTokenSession(token, expiresAt, name) {
+      localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
+        token: token,
+        expiresAt: Number(expiresAt || 0),
+        techName: name || ''
+      }));
+    }
+
+    function readTokenSession() {
+      try {
+        const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (!parsed.token || !parsed.expiresAt || Date.now() > Number(parsed.expiresAt)) {
+          localStorage.removeItem(TOKEN_STORAGE_KEY);
+          return null;
+        }
+        return parsed;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function logoutTech() {
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
+      document.getElementById('techApp').classList.add('hidden');
+      document.getElementById('techLoginScreen').classList.remove('hidden');
+      document.getElementById('techLoginScreen').classList.add('flex');
+    }
+
+    function showTechApp() {
+      document.getElementById('techLoginScreen').classList.add('hidden');
+      document.getElementById('techLoginScreen').classList.remove('flex');
+      document.getElementById('techApp').classList.remove('hidden');
+      document.getElementById('techNameBadge').textContent = techName || '--';
+      document.getElementById('lockedTechTitle').textContent = techName || '--';
+    }
+
+    async function handleTechLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('techLoginError');
+      errEl.classList.add('hidden');
+
+      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
+        errEl.textContent = "تعذر الاتصال بالنظام.";
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const btn = document.getElementById('techLoginBtn');
+      btn.disabled = true;
+      btn.textContent = "جاري التحقق...";
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'login',
+            expectedRole: 'tech',
+            username: document.getElementById('techUserInput').value.trim(),
+            password: document.getElementById('techPassInput').value
+          })
+        });
+        const data = await res.json();
+        if (data.status !== 'ok' || !data.token) {
+          errEl.textContent = data.message || "بيانات الدخول غير صحيحة";
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        techName = data.techName || "";
+        saveTokenSession(data.token, data.expiresAt, techName);
+        document.getElementById('techPassInput').value = "";
+        showTechApp();
+        await loadTechCases();
+      } catch (err) {
+        errEl.textContent = "تعذر إتمام تسجيل الدخول.";
+        errEl.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "دخول";
+      }
+    }
+
+    async function loadTechCases() {
+      const sess = readTokenSession();
+      if (!sess) {
+        logoutTech();
+        return;
+      }
+      try {
+        const res = await fetch(`${API_URL}?token=${encodeURIComponent(sess.token)}`);
+        const data = await res.json();
+        if (data.status === 'unauthorized') {
+          logoutTech();
+          return;
+        }
+        if (data.techName) {
+          techName = data.techName;
+          saveTokenSession(sess.token, sess.expiresAt, techName);
+          document.getElementById('techNameBadge').textContent = techName;
+          document.getElementById('lockedTechTitle').textContent = techName;
+        }
+        casesList = Array.isArray(data.cases) ? data.cases : [];
+        renderDayCases();
+      } catch (err) {
+        alert("تعذر تحميل مواعيد اليوم.");
+      }
+    }
+
+    function renderDayCases() {
+      const dayVal = document.getElementById('techDayPicker').value || getTodayISO();
+      document.getElementById('techDayArBadge').textContent = getArabicDay(dayVal) || '--';
+
+      const todayCases = casesList.filter(c =>
+        c.status === 'pending' &&
+        String(c.date || '').slice(0, 10) === dayVal
+      );
+
+      const list = document.getElementById('techCasesList');
+      if (!todayCases.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد مواعيد مسجلة لك في هذا اليوم (${dayVal}).</div>`;
+        return;
+      }
+
+      list.innerHTML = todayCases.map(c => {
+        const safeLoc = c.location && /^https?:\/\//i.test(c.location.trim()) ? c.location.trim() : '';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
+              <span>📅 ${getArabicDay(dayVal)} <span dir="ltr">${dayVal}</span></span>
+              ${c.time ? `<span class="bg-white text-sky-700 px-2.5 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
+            </div>
+            <div class="p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-extrabold text-slate-800 text-base">${escapeHtml(c.name)}</h3>
+                <a href="tel:${escapeHtml(c.phone)}" class="text-xs font-bold bg-sky-50 text-sky-700 px-3 py-1 rounded-lg" dir="ltr">${escapeHtml(c.phone)}</a>
+              </div>
+              ${c.address ? `<p class="text-xs text-slate-600">📍 ${escapeHtml(c.address)}</p>` : ''}
+              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl">📝 ${escapeHtml(c.notes)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                ${safeLoc ? `<a href="${safeLoc}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-xl transition">فتح اللوكيشن</a>` : ''}
+                <button type="button" onclick="openReportModal('${escapeHtml(c.id)}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-sm transition">
+                  إنهاء العميل وكتابة التقرير
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": ''' }[m]));
+    }
+
+    function radioVal(name) {
+      const el = document.querySelector(`input[name="${name}"]:checked`);
+      return el ? el.value : 'صح';
+    }
+
+    function refreshLeakLabels() {
+      [['chkHot', 'lblHot'], ['chkCold', 'lblCold'], ['chkDrain', 'lblDrain']].forEach(([rName, lId]) => {
+        const isWrong = radioVal(rName) === 'غلط';
+        const el = document.getElementById(lId);
+        el.textContent = isWrong ? 'يوجد تسريب' : 'سليم';
+        el.className = `text-xs font-extrabold mt-1.5 ${isWrong ? 'text-rose-600' : 'text-emerald-700'}`;
+      });
+    }
+
+    function openReportModal(id) {
+      const c = casesList.find(x => String(x.id) === String(id));
+      if (!c) return;
+      document.getElementById('trCaseId').value = c.id;
+      document.getElementById('trClientName').textContent = c.name || 'عميل';
+      document.getElementById('trClientPhone').textContent = c.phone || '';
+      document.getElementById('trTechName').value = techName;
+      document.getElementById('trDate').value = String(c.date || '').slice(0, 10) || getTodayISO();
+      document.getElementById('trTime').value = c.time || '';
+      document.getElementById('trNotes').value = '';
+      document.querySelector('input[name="chkHot"][value="صح"]').checked = true;
+      document.querySelector('input[name="chkCold"][value="صح"]').checked = true;
+      document.querySelector('input[name="chkDrain"][value="صح"]').checked = true;
+      refreshLeakLabels();
+
+      const m = document.getElementById('techReportModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeReportModal() {
+      const m = document.getElementById('techReportModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function getReportPayload() {
+      const id = document.getElementById('trCaseId').value;
+      const c = casesList.find(x => String(x.id) === String(id)) || {};
+      const dateStr = document.getElementById('trDate').value || getTodayISO();
+      const timeStr = document.getElementById('trTime').value.trim() || '-';
+      const hot = radioVal('chkHot');
+      const cold = radioVal('chkCold');
+      const drain = radioVal('chkDrain');
+      const notes = document.getElementById('trNotes').value.trim();
+
+      return {
+        caseObj: c,
+        clientName: c.name || 'عميل',
+        clientPhone: c.phone || '',
+        techName: techName,
+        dateStr: dateStr,
+        dayName: getArabicDay(dateStr),
+        timeStr: timeStr,
+        hotText: hot === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        coldText: cold === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        drainText: drain === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        isHotBad: hot === 'غلط',
+        isColdBad: cold === 'غلط',
+        isDrainBad: drain === 'غلط',
+        notes: notes
+      };
+    }
+
+    function buildReportCard(rep) {
+      const area = document.getElementById('printArea');
+      area.classList.remove('hidden');
+      area.innerHTML = `
+        <div id="techReportCard" style="font-family:'Cairo',sans-serif;direction:rtl;background:#ffffff;border:2px solid #071936;border-radius:18px;padding:20px;max-width:680px;margin:0 auto;color:#0f172a;">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#071936;color:#fff;padding:14px 18px;border-radius:14px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" style="width:52px;height:52px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,0.06);padding:3px;">
+              <div>
+                <div style="font-weight:800;font-size:17px;">HYDRO CONTROL • أمان الدار</div>
+                <div style="font-size:12px;color:#bae6fd;">تقرير فحص ومتابعة فنية</div>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;" dir="ltr">${escapeHtml(rep.dateStr)}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:14px;font-size:13px;">
+            <div><strong>العميل:</strong> ${escapeHtml(rep.clientName)}</div>
+            <div><strong>رقم العميل:</strong> <span dir="ltr">${escapeHtml(rep.clientPhone || '-')}</span></div>
+            <div><strong>الفني:</strong> ${escapeHtml(rep.techName)}</div>
+            <div><strong>التاريخ والوقت:</strong> ${escapeHtml(rep.dayName)} ${escapeHtml(rep.dateStr)} | ${escapeHtml(rep.timeStr)}</div>
+          </div>
+          <div style="border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;margin-bottom:14px;font-size:13px;">
+            <div style="background:#f1f5f9;padding:10px 14px;font-weight:800;border-bottom:1px solid #cbd5e1;">نتيجة الفحص الفني</div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+              <span><strong>التغذية سخن</strong></span>
+              <span style="font-weight:800;color:${rep.isHotBad ? '#be123c' : '#047857'};">${escapeHtml(rep.hotText)}</span>
+            </div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+              <span><strong>التغذية بارد</strong></span>
+              <span style="font-weight:800;color:${rep.isColdBad ? '#be123c' : '#047857'};">${escapeHtml(rep.coldText)}</span>
+            </div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;">
+              <span><strong>الصرف</strong></span>
+              <span style="font-weight:800;color:${rep.isDrainBad ? '#be123c' : '#047857'};">${escapeHtml(rep.drainText)}</span>
+            </div>
+          </div>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px;font-size:13px;">
+            <div style="font-weight:800;color:#92400e;margin-bottom:4px;">ملاحظات الفني:</div>
+            <div style="white-space:pre-line;">${escapeHtml(rep.notes || 'لا توجد ملاحظات إضافية.')}</div>
+          </div>
+        </div>
+      `;
+      return document.getElementById('techReportCard');
+    }
+
+    function printReportPDF() {
+      buildReportCard(getReportPayload());
+      window.print();
+    }
+
+    async function saveReportImage() {
+      const rep = getReportPayload();
+      const card = buildReportCard(rep);
+      if (typeof html2canvas !== 'function' || !card) return;
+      try {
+        const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const a = document.createElement('a');
+        a.download = `تقرير_هايدرو_كنترول_${rep.clientPhone || rep.dateStr}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } finally {
+        document.getElementById('printArea').classList.add('hidden');
+      }
+    }
+
+    function toWaEgypt(phone) {
+      const d = String(phone || '').replace(/[^\d]/g, '');
+      if (/^01[0125]\d{8}$/.test(d)) return '2' + d;
+      if (/^201[0125]\d{8}$/.test(d)) return d;
+      return '';
+    }
+
+    async function submitTechReport(e) {
+      e.preventDefault();
+      const sess = readTokenSession();
+      if (!sess) {
+        logoutTech();
+        return;
+      }
+
+      const rep = getReportPayload();
+      const caseId = document.getElementById('trCaseId').value;
+      const btn = document.getElementById('trSubmitBtn');
+
+      const mergedNotes = [
+        rep.caseObj.notes || '',
+        `[تقرير فني - ${rep.techName} | ${rep.dateStr} | ${rep.timeStr}]`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join(' | ');
+
+      btn.disabled = true;
+      btn.textContent = "جاري حفظ التقرير...";
+
+      try {
+        const card = buildReportCard(rep);
+        if (typeof html2canvas === 'function' && card) {
+          const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          const dl = document.createElement('a');
+          dl.download = `تقرير_هايدرو_كنترول_${rep.clientPhone || rep.dateStr}.png`;
+          dl.href = canvas.toDataURL('image/png');
+          document.body.appendChild(dl);
+          dl.click();
+          document.body.removeChild(dl);
+          if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+            const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+            if (blob) await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+          }
+        }
+      } finally {
+        document.getElementById('printArea').classList.add('hidden');
+      }
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'updateCase',
+            token: sess.token,
+            id: caseId,
+            updates: {
+              status: 'done',
+              date: rep.dateStr,
+              time: rep.timeStr,
+              notes: mergedNotes,
+              completedAt: getTodayISO()
+            }
+          })
+        });
+        const data = await res.json();
+        if (data.status === 'unauthorized') {
+          logoutTech();
+          return;
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "إرسال للعميل على رقمه وإنهاء الحالة";
+      }
+
+      closeReportModal();
+      await loadTechCases();
+
+      const waNum = toWaEgypt(rep.clientPhone);
+      const txt = [
+        `HYDRO CONTROL - أمان الدار | تقرير فحص`,
+        `العميل: ${rep.clientName}`,
+        `الفني: ${rep.techName}`,
+        `التاريخ: ${rep.dayName} ${rep.dateStr}`,
+        `الوقت: ${rep.timeStr}`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join('\n');
+
+      if (waNum) {
+        const url = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(txt)}`;
+        if (!window.open(url, '_blank', 'noopener,noreferrer')) {
+          window.location.href = url;
+        }
+      }
+    }
+  </script>
+</body>
+</html>
