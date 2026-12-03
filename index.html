@@ -20,7 +20,7 @@
 </head>
 <body class="text-slate-800 pb-16">
 
-  <!-- شاشة اختيار الفني أو إدخال الرمز الخاص بالفني -->
+  <!-- شاشة إدخال الرمز الخاص بالفني -->
   <div id="techAuthScreen" class="fixed inset-0 bg-[#071936]/95 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
       <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('authLogoFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
@@ -208,7 +208,6 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
     const ADMIN_KEY = "M@zen2010";
 
-    // رموز دخول منفصلة لكل فني (يمكنك تغييرها أو تركها كما هي)
     const TECH_PINS = {
       "سامح محمود": "1111",
       "سيد": "2222"
@@ -277,6 +276,12 @@
       return digits;
     }
 
+    function extractClientPhone(caseObj) {
+      if (!caseObj || typeof caseObj !== 'object') return '';
+      const raw = caseObj.phone || caseObj.mobile || caseObj.tel || caseObj.clientPhone || '';
+      return normalizePhone(raw);
+    }
+
     function toWhatsAppInternational(localPhone) {
       const p = normalizePhone(localPhone);
       if (!p) return '';
@@ -333,7 +338,7 @@
           .filter(c => c.tech === lockedTech)
           .map(c => ({
             ...c,
-            phone: normalizePhone(c.phone),
+            phone: extractClientPhone(c),
             date: formatCleanDate(c.date)
           }));
         renderTechDayCases();
@@ -367,7 +372,7 @@
       }
 
       container.innerHTML = dayCases.map(c => {
-        const localPhone = normalizePhone(c.phone);
+        const localPhone = extractClientPhone(c);
         const safeLoc = c.location && /^https?:\/\//i.test(c.location.trim()) ? c.location.trim() : (c.location ? 'https://' + c.location.trim() : '');
         return `
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
@@ -418,7 +423,7 @@
       if (!c) return;
       document.getElementById('repCaseId').value = c.id;
       document.getElementById('repClientName').textContent = c.name || 'عميل';
-      document.getElementById('repClientPhone').textContent = normalizePhone(c.phone);
+      document.getElementById('repClientPhone').textContent = extractClientPhone(c);
       document.getElementById('repTechName').value = lockedTech;
       document.getElementById('repDate').value = formatCleanDate(c.date) || getLocalTodayISO();
       document.getElementById('repTime').value = c.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
@@ -454,7 +459,7 @@
       return {
         caseObj: c,
         clientName: c.name || 'عميل',
-        clientPhone: normalizePhone(c.phone),
+        clientPhone: extractClientPhone(c) || normalizePhone(document.getElementById('repClientPhone').textContent),
         techName,
         dateStr,
         dayName: getArabicDayFromDate(dateStr),
@@ -544,7 +549,7 @@
       }
     }
 
-async function copyReportImageToClipboard(canvas) {
+    async function copyReportImageToClipboard(canvas) {
       if (!canvas || !navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
       try {
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
@@ -562,8 +567,7 @@ async function copyReportImageToClipboard(canvas) {
       const caseId = document.getElementById('repCaseId').value;
       const btn = document.getElementById('repSendBtn');
 
-      const rawPhone = rep.caseObj.phone || rep.caseObj.mobile || rep.caseObj.tel || rep.clientPhone || '';
-      const cleanLocalPhone = normalizePhone(rawPhone);
+      const cleanLocalPhone = extractClientPhone(rep.caseObj) || normalizePhone(rep.clientPhone);
       const waPhone = toWhatsAppInternational(cleanLocalPhone);
 
       const mergedNotes = [
@@ -651,63 +655,6 @@ async function copyReportImageToClipboard(canvas) {
       const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
       if (!opened) {
         window.location.href = waUrl;
-      }
-    }
-
-      const mergedNotes = [
-        rep.caseObj.notes || '',
-        `[تقرير فني - ${rep.techName} | ${rep.dateStr} | ${rep.timeStr}]`,
-        `التغذية سخن: ${rep.hotText}`,
-        `التغذية بارد: ${rep.coldText}`,
-        `الصرف: ${rep.drainText}`,
-        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
-      ].filter(Boolean).join(' | ');
-
-      btn.disabled = true;
-      btn.textContent = "جاري حفظ التقرير...";
-      try {
-        await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'updateCase',
-            id: caseId,
-            adminKey: ADMIN_KEY,
-            updates: {
-              status: 'done',
-              date: rep.dateStr,
-              time: rep.timeStr,
-              notes: mergedNotes,
-              completedAt: new Date().toLocaleDateString('ar-EG')
-            }
-          })
-        });
-      } catch (err) {
-        console.error(err);
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "إرسال للعميل على رقمه وإنهاء الحالة";
-      }
-
-      const waPhone = toWhatsAppInternational(rep.clientPhone);
-      const reportText = [
-        `HYDRO CONTROL - أمان الدار | تقرير فحص`,
-        `العميل: ${rep.clientName}`,
-        `الفني: ${rep.techName}`,
-        `التاريخ: ${rep.dayName} ${rep.dateStr}`,
-        `الوقت: ${rep.timeStr}`,
-        `التغذية سخن: ${rep.hotText}`,
-        `التغذية بارد: ${rep.coldText}`,
-        `الصرف: ${rep.drainText}`,
-        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
-      ].filter(Boolean).join('\n');
-
-      closeReportModal();
-      await fetchTechDayData();
-
-      if (waPhone) {
-        window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(reportText)}`, '_blank');
-      } else {
-        alert("تم إنهاء الحالة وتسجيل التقرير، ولم يُعثر على رقم هاتف صالح للعميل.");
       }
     }
   </script>
