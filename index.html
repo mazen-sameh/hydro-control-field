@@ -18,22 +18,7 @@
 </head>
 <body class="text-slate-800 pb-16">
 
-  <div id="techLoginScreen" class="fixed inset-0 bg-[#071936]/95 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
-      <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('tLoginFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
-      <div id="tLoginFallback" class="hidden w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
-      <h2 class="text-lg font-extrabold text-slate-800">بوابة الفني — هايدرو كنترول</h2>
-      <p class="text-xs text-slate-500 mt-1 mb-4">سجّل الدخول بحساب الفني الخاص بك</p>
-      <form onsubmit="handleTechLogin(event)" class="space-y-3 text-right">
-        <input type="text" id="techUserInput" required autocomplete="username" placeholder="اسم المستخدم" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
-        <input type="password" id="techPassInput" required autocomplete="current-password" placeholder="كلمة المرور" class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:border-sky-500">
-        <button type="submit" id="techLoginBtn" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول</button>
-      </form>
-      <p id="techLoginError" class="text-xs text-rose-600 font-bold mt-2.5 hidden"></p>
-    </div>
-  </div>
-
-  <div id="techApp" class="hidden min-h-screen bg-slate-100">
+  <div id="techApp" class="min-h-screen bg-slate-100">
     <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
       <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3">
@@ -44,17 +29,18 @@
             <p class="text-[11px] text-sky-200">الفني: <strong id="techNameBadge" class="text-white">--</strong> • مواعيد اليوم</p>
           </div>
         </div>
-        <div class="flex items-center gap-2">
-          <button type="button" onclick="loadTechCases()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">تحديث اليوم</button>
-          <button type="button" onclick="logoutTech()" class="bg-white/15 hover:bg-white/25 text-white text-xs font-bold px-3 py-2 rounded-xl transition">خروج</button>
-        </div>
+        <button type="button" onclick="loadTechCases()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">تحديث اليوم</button>
       </div>
     </header>
 
     <main class="max-w-4xl mx-auto px-4 mt-5 space-y-4">
+      <div id="missingTechAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 text-xs sm:text-sm font-bold">
+        لم يتم تحديد اسم الفني في الرابط. افتح الرابط المخصص للفني مثل: <span dir="ltr" class="underline">?tech=سامح%20محمود</span> أو <span dir="ltr" class="underline">?tech=سيد</span>
+      </div>
+
       <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div class="text-xs text-slate-500 font-bold">الفني المسجل</div>
+          <div class="text-xs text-slate-500 font-bold">الفني</div>
           <div id="lockedTechTitle" class="text-base font-extrabold text-[#071936] mt-0.5">--</div>
         </div>
         <div class="flex items-center gap-2">
@@ -68,6 +54,7 @@
     </main>
   </div>
 
+  <!-- نافذة تقرير الفني -->
   <div id="techReportModal" class="fixed inset-0 bg-slate-900/70 z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden my-auto border border-sky-100">
       <div class="bg-[#071936] text-white p-4 sm:p-5 flex items-center justify-between">
@@ -175,17 +162,19 @@
 
   <script>
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
-    const TOKEN_STORAGE_KEY = "hc_tech_session_token";
 
-    let techName = "";
+    const params = new URLSearchParams(window.location.search);
+    const techName = String(params.get('tech') || '').trim();
     let casesList = [];
 
     document.getElementById('techDayPicker').value = getTodayISO();
+    document.getElementById('techNameBadge').textContent = techName || '--';
+    document.getElementById('lockedTechTitle').textContent = techName || '--';
 
-    const savedSession = readTokenSession();
-    if (savedSession && savedSession.token) {
-      techName = savedSession.techName || "";
-      showTechApp();
+    if (!techName) {
+      document.getElementById('missingTechAlert').classList.remove('hidden');
+      renderDayCases();
+    } else {
       loadTechCases();
     }
 
@@ -201,110 +190,18 @@
       return days[new Date(y, m - 1, d).getDay()] || '';
     }
 
-    function saveTokenSession(token, expiresAt, name) {
-      localStorage.setItem(TOKEN_STORAGE_KEY, JSON.stringify({
-        token: token,
-        expiresAt: Number(expiresAt || 0),
-        techName: name || ''
-      }));
-    }
-
-    function readTokenSession() {
-      try {
-        const raw = localStorage.getItem(TOKEN_STORAGE_KEY);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (!parsed.token || !parsed.expiresAt || Date.now() > Number(parsed.expiresAt)) {
-          localStorage.removeItem(TOKEN_STORAGE_KEY);
-          return null;
-        }
-        return parsed;
-      } catch (err) {
-        return null;
-      }
-    }
-
-    function logoutTech() {
-      localStorage.removeItem(TOKEN_STORAGE_KEY);
-      document.getElementById('techApp').classList.add('hidden');
-      document.getElementById('techLoginScreen').classList.remove('hidden');
-      document.getElementById('techLoginScreen').classList.add('flex');
-    }
-
-    function showTechApp() {
-      document.getElementById('techLoginScreen').classList.add('hidden');
-      document.getElementById('techLoginScreen').classList.remove('flex');
-      document.getElementById('techApp').classList.remove('hidden');
-      document.getElementById('techNameBadge').textContent = techName || '--';
-      document.getElementById('lockedTechTitle').textContent = techName || '--';
-    }
-
-    async function handleTechLogin(e) {
-      e.preventDefault();
-      const errEl = document.getElementById('techLoginError');
-      errEl.classList.add('hidden');
-
-      if (API_URL.includes("PUT_YOUR_SCRIPT")) {
-        errEl.textContent = "تعذر الاتصال بالنظام.";
-        errEl.classList.remove('hidden');
-        return;
-      }
-
-      const btn = document.getElementById('techLoginBtn');
-      btn.disabled = true;
-      btn.textContent = "جاري التحقق...";
-
-      try {
-        const res = await fetch(API_URL, {
-          method: 'POST',
-          body: JSON.stringify({
-            action: 'login',
-            expectedRole: 'tech',
-            username: document.getElementById('techUserInput').value.trim(),
-            password: document.getElementById('techPassInput').value
-          })
-        });
-        const data = await res.json();
-        if (data.status !== 'ok' || !data.token) {
-          errEl.textContent = data.message || "بيانات الدخول غير صحيحة";
-          errEl.classList.remove('hidden');
-          return;
-        }
-
-        techName = data.techName || "";
-        saveTokenSession(data.token, data.expiresAt, techName);
-        document.getElementById('techPassInput').value = "";
-        showTechApp();
-        await loadTechCases();
-      } catch (err) {
-        errEl.textContent = "تعذر إتمام تسجيل الدخول.";
-        errEl.classList.remove('hidden');
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "دخول";
-      }
-    }
-
     async function loadTechCases() {
-      const sess = readTokenSession();
-      if (!sess) {
-        logoutTech();
+      if (!techName || API_URL.includes("https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec")) {
+        casesList = [];
+        renderDayCases();
         return;
       }
       try {
-        const res = await fetch(`${API_URL}?token=${encodeURIComponent(sess.token)}`);
+        const res = await fetch(`${API_URL}?tech=${encodeURIComponent(techName)}`);
         const data = await res.json();
-        if (data.status === 'unauthorized') {
-          logoutTech();
-          return;
-        }
-        if (data.techName) {
-          techName = data.techName;
-          saveTokenSession(sess.token, sess.expiresAt, techName);
-          document.getElementById('techNameBadge').textContent = techName;
-          document.getElementById('lockedTechTitle').textContent = techName;
-        }
-        casesList = Array.isArray(data.cases) ? data.cases : [];
+        casesList = Array.isArray(data.cases)
+          ? data.cases.filter(c => String(c.tech || '').trim() === techName)
+          : [];
         renderDayCases();
       } catch (err) {
         alert("تعذر تحميل مواعيد اليوم.");
@@ -499,12 +396,6 @@
 
     async function submitTechReport(e) {
       e.preventDefault();
-      const sess = readTokenSession();
-      if (!sess) {
-        logoutTech();
-        return;
-      }
-
       const rep = getReportPayload();
       const caseId = document.getElementById('trCaseId').value;
       const btn = document.getElementById('trSubmitBtn');
@@ -541,11 +432,10 @@
       }
 
       try {
-        const res = await fetch(API_URL, {
+        await fetch(API_URL, {
           method: 'POST',
           body: JSON.stringify({
             action: 'updateCase',
-            token: sess.token,
             id: caseId,
             updates: {
               status: 'done',
@@ -556,11 +446,6 @@
             }
           })
         });
-        const data = await res.json();
-        if (data.status === 'unauthorized') {
-          logoutTech();
-          return;
-        }
       } finally {
         btn.disabled = false;
         btn.textContent = "إرسال للعميل على رقمه وإنهاء الحالة";
