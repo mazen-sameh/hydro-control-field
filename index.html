@@ -544,11 +544,115 @@
       }
     }
 
+async function copyReportImageToClipboard(canvas) {
+      if (!canvas || !navigator.clipboard || typeof ClipboardItem === 'undefined') return false;
+      try {
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) return false;
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        return true;
+      } catch (err) {
+        return false;
+      }
+    }
+
     async function submitReportAndSend(e) {
       e.preventDefault();
       const rep = buildReportData();
       const caseId = document.getElementById('repCaseId').value;
       const btn = document.getElementById('repSendBtn');
+
+      const rawPhone = rep.caseObj.phone || rep.caseObj.mobile || rep.caseObj.tel || rep.clientPhone || '';
+      const cleanLocalPhone = normalizePhone(rawPhone);
+      const waPhone = toWhatsAppInternational(cleanLocalPhone);
+
+      const mergedNotes = [
+        rep.caseObj.notes || '',
+        `[تقرير فني - ${rep.techName} | ${rep.dateStr} | ${rep.timeStr}]`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join(' | ');
+
+      const reportText = [
+        `HYDRO CONTROL - أمان الدار | تقرير فحص`,
+        `العميل: ${rep.clientName}`,
+        `الفني: ${rep.techName}`,
+        `التاريخ: ${rep.dayName} ${rep.dateStr}`,
+        `الوقت: ${rep.timeStr}`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join('\n');
+
+      btn.disabled = true;
+      btn.textContent = "جاري تجهيز صورة التقرير وحفظ الحالة...";
+
+      let imageCopied = false;
+      try {
+        const cardEl = renderPrintableReport(rep);
+        if (typeof html2canvas === 'function' && cardEl) {
+          const canvas = await html2canvas(cardEl, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          const dataUrl = canvas.toDataURL('image/png');
+          const dlLink = document.createElement('a');
+          dlLink.download = `تقرير_هايدرو_كنترول_${cleanLocalPhone || rep.dateStr}.png`;
+          dlLink.href = dataUrl;
+          document.body.appendChild(dlLink);
+          dlLink.click();
+          document.body.removeChild(dlLink);
+          imageCopied = await copyReportImageToClipboard(canvas);
+        }
+      } catch (imgErr) {
+        console.error(imgErr);
+      } finally {
+        document.getElementById('printArea').classList.add('hidden');
+      }
+
+      try {
+        await fetch(API_URL, {
+          method: 'POST',
+          body: JSON.stringify({
+            action: 'updateCase',
+            id: caseId,
+            adminKey: ADMIN_KEY,
+            updates: {
+              status: 'done',
+              date: rep.dateStr,
+              time: rep.timeStr,
+              notes: mergedNotes,
+              completedAt: new Date().toLocaleDateString('ar-EG')
+            }
+          })
+        });
+      } catch (err) {
+        console.error(err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "إرسال للعميل على رقمه وإنهاء الحالة";
+      }
+
+      closeReportModal();
+      await fetchTechDayData();
+
+      if (!waPhone) {
+        alert("تم حفظ صورة التقرير وإنهاء الحالة، لكن رقم العميل المسجل غير ظاهر.");
+        return;
+      }
+
+      const waUrl = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(reportText)}`;
+      alert(
+        imageCopied
+          ? "تم تحميل صورة التقرير ونسخها تلقائياً! سيُفتح واتساب العميل الآن؛ اضغط لصق (Ctrl+V) لإرسال الصورة."
+          : "تم تحميل صورة التقرير على جهازك! سيُفتح واتساب العميل الآن؛ أرفق الصورة المُنزّلة وأرسلها."
+      );
+
+      const opened = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        window.location.href = waUrl;
+      }
+    }
 
       const mergedNotes = [
         rep.caseObj.notes || '',
