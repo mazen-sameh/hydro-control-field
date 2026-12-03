@@ -273,8 +273,8 @@
         return `
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
-              <span>📅 ${getArabicDay(dayVal)} <span dir="ltr">${dayVal}</span></span>
-              ${c.time ? `<span class="bg-white text-sky-700 px-2.5 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
+              <span>📅 ${getArabicDay(dayVal)} <span dir="ltr">${escapeHtml(dayVal)}</span></span>
+              ${c.time ? `<span class="bg-white text-sky-700 px-2.5 py-0.5 rounded-md border border-sky-200">⏰ ${escapeHtml(c.time)}</span>` : ''}
             </div>
             <div class="p-4 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -284,7 +284,7 @@
               ${c.address ? `<p class="text-xs text-slate-600">📍 ${escapeHtml(c.address)}</p>` : ''}
               ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl">📝 ${escapeHtml(c.notes)}</p>` : ''}
               <div class="flex flex-wrap items-center gap-2 pt-1">
-                ${safeLoc ? `<a href="${safeLoc}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-xl transition">فتح اللوكيشن</a>` : ''}
+                ${safeLoc ? `<a href="${escapeHtml(safeLoc)}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-xl transition">فتح اللوكيشن</a>` : ''}
                 <button type="button" onclick="openReportModal('${escapeHtml(c.id)}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-sm transition">
                   إنهاء العميل وكتابة التقرير
                 </button>
