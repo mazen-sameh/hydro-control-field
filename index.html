@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>هايدرو كنترول — أمان الدار | بوابة الفنيين</title>
+  <title>هايدرو كنترول — أمان الدار | بوابة الفني</title>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
@@ -20,8 +20,21 @@
 </head>
 <body class="text-slate-800 pb-16">
 
+  <!-- شاشة اختيار الفني أو إدخال الرمز الخاص بالفني -->
+  <div id="techAuthScreen" class="fixed inset-0 bg-[#071936]/95 z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+      <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('authLogoFallback').classList.remove('hidden');" class="w-20 h-20 object-contain mx-auto mb-2 rounded-xl">
+      <div id="authLogoFallback" class="hidden w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
+      <h2 id="authTitle" class="text-lg font-extrabold text-slate-800">بوابة الفني — هايدرو كنترول</h2>
+      <p id="authSubtitle" class="text-xs text-slate-500 mt-1 mb-4">أدخل رمز الدخول الخاص بك</p>
+      <input type="password" id="techPinInput" inputmode="numeric" placeholder="****" class="w-full text-center tracking-widest text-xl font-bold border border-slate-300 rounded-xl px-4 py-2.5 mb-3 focus:outline-none focus:border-sky-500">
+      <button type="button" onclick="verifyTechPin()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول</button>
+      <p id="techPinError" class="text-xs text-rose-600 mt-2 hidden">الرمز غير صحيح</p>
+    </div>
+  </div>
+
   <div class="min-h-screen bg-slate-100">
-    <!-- الهيدر باللوجو -->
+    <!-- الهيدر باللوجو واسم الفني المثبت -->
     <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
       <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-3">
@@ -29,7 +42,7 @@
           <div id="hdrFallback" class="hidden w-11 h-11 bg-white/15 rounded-2xl flex items-center justify-center text-lg font-extrabold">HC</div>
           <div>
             <h1 class="text-base sm:text-lg font-extrabold">هايدرو كنترول — أمان الدار</h1>
-            <p class="text-[11px] text-sky-200">بوابة الفنيين • مواعيد اليوم وتقرير الفحص</p>
+            <p class="text-[11px] text-sky-200">الفني: <strong id="activeTechBadge" class="text-white">--</strong> • مواعيد اليوم وتقرير الفحص</p>
           </div>
         </div>
         <div class="flex items-center gap-2">
@@ -37,7 +50,7 @@
             <div class="loader !w-4 !h-4 !border-2"></div>
             <span>مزامنة...</span>
           </div>
-          <button onclick="fetchTechDayData()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+          <button type="button" onclick="fetchTechDayData()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
             تحديث اليوم
           </button>
         </div>
@@ -45,25 +58,20 @@
     </header>
 
     <main class="max-w-4xl mx-auto px-4 mt-5 space-y-4">
-      <!-- اختيار الفني واليوم (يوم بيوم فقط) -->
-      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- اختيار اليوم فقط (يوم بيوم) — اسم الفني ثابت ولا يمكن تغييره -->
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">اسم الفني</label>
-          <select id="techSelect" onchange="renderTechDayCases()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold bg-white focus:outline-none focus:border-sky-500">
-            <option value="سامح محمود">سامح محمود</option>
-            <option value="سيد">سيد</option>
-          </select>
+          <div class="text-xs text-slate-500 font-bold">حساب الفني الحالي</div>
+          <div id="lockedTechLabel" class="text-base font-extrabold text-[#071936] mt-0.5">--</div>
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">اليوم المعروض (يوم بيوم)</label>
-          <div class="flex items-center gap-2">
-            <input type="date" id="dayPicker" onchange="renderTechDayCases()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-sky-500">
-            <span id="dayArabicBadge" class="shrink-0 bg-sky-50 text-sky-900 border border-sky-200 font-bold text-xs px-3 py-2 rounded-xl">--</span>
-          </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <label for="dayPicker" class="text-xs font-bold text-slate-600 shrink-0">اليوم:</label>
+          <input type="date" id="dayPicker" onchange="renderTechDayCases()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-sky-500">
+          <span id="dayArabicBadge" class="shrink-0 bg-sky-50 text-sky-900 border border-sky-200 font-bold text-xs px-3 py-2 rounded-xl">--</span>
         </div>
       </div>
 
-      <!-- عملاء اليوم فقط (بدون تعديل أو حذف) -->
+      <!-- عملاء هذا الفني في هذا اليوم فقط -->
       <div id="dayCasesList" class="space-y-3"></div>
     </main>
   </div>
@@ -200,15 +208,66 @@
     const API_URL = "https://script.google.com/macros/s/AKfycbz_8avdzV1H5qotkgaanSae_IkGgCHR0Ps6ykoACFEtc-RMvlpp9EMzvmbEObvxr_JW/exec";
     const ADMIN_KEY = "M@zen2010";
 
+    // رموز دخول منفصلة لكل فني (يمكنك تغييرها أو تركها كما هي)
+    const TECH_PINS = {
+      "سامح محمود": "1111",
+      "سيد": "2222"
+    };
+
     const urlParams = new URLSearchParams(window.location.search);
+    const techParam = (urlParams.get('tech') || '').trim().toLowerCase();
+
+    let lockedTech = "";
+    if (techParam === "sameh" || techParam === "سامح" || techParam === "سامح محمود") {
+      lockedTech = "سامح محمود";
+    } else if (techParam === "sayed" || techParam === "سيد") {
+      lockedTech = "سيد";
+    }
+
     let casesData = [];
 
-    const presetTech = urlParams.get('tech');
-    if (presetTech && ["سامح محمود", "سيد"].includes(presetTech)) {
-      document.getElementById('techSelect').value = presetTech;
-    }
     document.getElementById('dayPicker').value = getLocalTodayISO();
-    fetchTechDayData();
+
+    if (!lockedTech) {
+      document.getElementById('dayCasesList').innerHTML = `
+        <div class="bg-white rounded-2xl p-6 border border-amber-200 text-center space-y-3">
+          <div class="text-sm font-extrabold text-slate-800">اختر الرابط الخاص بكل فني للدخول</div>
+          <p class="text-xs text-slate-500">كل فني له رابط مستقل لا يرى فيه مواعيد الفني الآخر:</p>
+          <div class="flex flex-wrap justify-center gap-2 pt-1">
+            <a href="?tech=sameh" class="bg-[#071936] text-white text-xs font-bold px-4 py-2.5 rounded-xl">بوابة سامح محمود</a>
+            <a href="?tech=sayed" class="bg-sky-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl">بوابة سيد</a>
+          </div>
+        </div>
+      `;
+    } else {
+      document.getElementById('activeTechBadge').textContent = lockedTech;
+      document.getElementById('lockedTechLabel').textContent = lockedTech;
+      document.getElementById('authTitle').textContent = `بوابة ${lockedTech}`;
+      document.getElementById('authSubtitle').textContent = `أدخل الرمز الخاص بـ (${lockedTech}) لعرض مواعيد اليوم`;
+
+      const sessionKey = `hc_tech_auth_${lockedTech}`;
+      if (sessionStorage.getItem(sessionKey) === '1') {
+        fetchTechDayData();
+      } else {
+        const authEl = document.getElementById('techAuthScreen');
+        authEl.classList.remove('hidden');
+        authEl.classList.add('flex');
+      }
+    }
+
+    function verifyTechPin() {
+      const entered = (document.getElementById('techPinInput').value || '').trim();
+      const expected = TECH_PINS[lockedTech];
+      if (entered === expected) {
+        sessionStorage.setItem(`hc_tech_auth_${lockedTech}`, '1');
+        const authEl = document.getElementById('techAuthScreen');
+        authEl.classList.add('hidden');
+        authEl.classList.remove('flex');
+        fetchTechDayData();
+      } else {
+        document.getElementById('techPinError').classList.remove('hidden');
+      }
+    }
 
     function normalizePhone(raw) {
       let digits = String(raw || '').replace(/[^\d]/g, '');
@@ -257,6 +316,7 @@
     }
 
     async function fetchTechDayData() {
+      if (!lockedTech) return;
       if (API_URL.includes("PUT_YOUR_SCRIPT")) {
         alert("ضع رابط Google Apps Script في API_URL أولاً.");
         return;
@@ -269,11 +329,13 @@
           alert("مفتاح ADMIN_KEY غير مطابق.");
           return;
         }
-        casesData = (data.cases || []).map(c => ({
-          ...c,
-          phone: normalizePhone(c.phone),
-          date: formatCleanDate(c.date)
-        }));
+        casesData = (data.cases || [])
+          .filter(c => c.tech === lockedTech)
+          .map(c => ({
+            ...c,
+            phone: normalizePhone(c.phone),
+            date: formatCleanDate(c.date)
+          }));
         renderTechDayCases();
       } catch (err) {
         console.error(err);
@@ -284,13 +346,13 @@
     }
 
     function renderTechDayCases() {
-      const selectedTech = document.getElementById('techSelect').value;
+      if (!lockedTech) return;
       const selectedDate = formatCleanDate(document.getElementById('dayPicker').value) || getLocalTodayISO();
       document.getElementById('dayArabicBadge').textContent = getArabicDayFromDate(selectedDate) || '--';
 
       const dayCases = casesData.filter(c =>
         c.status === 'pending' &&
-        c.tech === selectedTech &&
+        c.tech === lockedTech &&
         formatCleanDate(c.date) === selectedDate
       );
 
@@ -298,7 +360,7 @@
       if (!dayCases.length) {
         container.innerHTML = `
           <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm font-bold">
-            لا توجد مواعيد مسجلة لـ (${selectedTech}) في هذا اليوم (${selectedDate}).
+            لا توجد مواعيد مسجلة لك (${lockedTech}) في هذا اليوم (${selectedDate}).
           </div>
         `;
         return;
@@ -352,12 +414,12 @@
     }
 
     function openReportModal(caseId) {
-      const c = casesData.find(x => String(x.id) === String(caseId));
+      const c = casesData.find(x => String(x.id) === String(caseId) && x.tech === lockedTech);
       if (!c) return;
       document.getElementById('repCaseId').value = c.id;
       document.getElementById('repClientName').textContent = c.name || 'عميل';
       document.getElementById('repClientPhone').textContent = normalizePhone(c.phone);
-      document.getElementById('repTechName').value = c.tech || document.getElementById('techSelect').value;
+      document.getElementById('repTechName').value = lockedTech;
       document.getElementById('repDate').value = formatCleanDate(c.date) || getLocalTodayISO();
       document.getElementById('repTime').value = c.time || new Date().toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
       document.getElementById('repNotes').value = '';
@@ -381,7 +443,7 @@
     function buildReportData() {
       const caseId = document.getElementById('repCaseId').value;
       const c = casesData.find(x => String(x.id) === String(caseId)) || {};
-      const techName = document.getElementById('repTechName').value;
+      const techName = lockedTech;
       const dateStr = formatCleanDate(document.getElementById('repDate').value) || getLocalTodayISO();
       const timeStr = document.getElementById('repTime').value.trim() || '-';
       const hot = getRadioValue('chkHot');
