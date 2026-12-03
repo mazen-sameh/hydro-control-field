@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>هايدرو كنترول — أمان الدار | بوابة الفني</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    body { font-family: 'Cairo', sans-serif; background-color: #f1f5f9; }
+    @media print {
+      body * { visibility: hidden; }
+      #printArea, #printArea * { visibility: visible; }
+      #printArea { position: absolute; left: 0; top: 0; width: 100%; background: #fff; padding: 16px; }
+    }
+  </style>
+</head>
+<body class="text-slate-800 pb-16">
+<div id="techLogin" class="hidden fixed inset-0 bg-slate-900/95 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl p-6 w-full max-w-sm text-center shadow-2xl">
+    <div class="w-14 h-14 bg-sky-100 text-sky-700 rounded-2xl flex items-center justify-center mx-auto mb-3 text-2xl font-extrabold">HC</div>
+    <h2 class="text-xl font-extrabold text-slate-800">هايدرو كنترول — أمان الدار</h2>
+    <p class="text-xs text-slate-500 mt-1 mb-4">دخول الفنيين: اكتب اسمك وكلمة السر</p>
+    <input type="text" id="tlName" placeholder="اسم الفني" autocomplete="username" class="w-full border border-slate-300 rounded-xl px-4 py-2.5 mb-2 focus:outline-none focus:border-sky-500">
+    <input type="password" id="tlPass" placeholder="كلمة السر" autocomplete="current-password" class="w-full text-center tracking-widest text-xl font-bold border border-slate-300 rounded-xl px-4 py-2.5 mb-3 focus:outline-none focus:border-sky-500">
+    <button type="button" onclick="doTechLogin()" class="w-full bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 rounded-xl transition">دخول</button>
+    <p id="tlErr" class="text-xs text-rose-600 mt-2 hidden"></p>
+  </div>
+</div>
+
+
+  <div id="techApp" class="min-h-screen bg-slate-100">
+    <header class="bg-[#071936] text-white shadow-md sticky top-0 z-30">
+      <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-3">
+          <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('tHdrFallback').classList.remove('hidden');" class="w-12 h-12 object-contain rounded-xl bg-white/5 p-1">
+          <div id="tHdrFallback" class="hidden w-11 h-11 bg-white/15 rounded-2xl flex items-center justify-center text-lg font-extrabold">HC</div>
+          <div>
+            <h1 class="text-base sm:text-lg font-extrabold">هايدرو كنترول — أمان الدار</h1>
+            <p class="text-[11px] text-sky-200">الفني: <strong id="techNameBadge" class="text-white">--</strong> • مواعيد اليوم</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2"><button type="button" onclick="loadTechCases()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">تحديث اليوم</button><button type="button" onclick="logoutTech()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">خروج</button></div>
+      </div>
+    </header>
+
+    <main class="max-w-4xl mx-auto px-4 mt-5 space-y-4">
+      <div id="missingTechAlert" class="hidden bg-amber-50 border border-amber-300 text-amber-900 rounded-2xl p-4 text-xs sm:text-sm font-bold">
+        لم يتم تحديد اسم الفني في الرابط. افتح الرابط المخصص للفني مثل: <span dir="ltr" class="underline">?tech=سامح%20محمود</span> أو <span dir="ltr" class="underline">?tech=سيد</span>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <div class="text-xs text-slate-500 font-bold">الفني</div>
+          <div id="lockedTechTitle" class="text-base font-extrabold text-[#071936] mt-0.5">--</div>
+        </div>
+        <div class="flex items-center gap-2">
+          <label for="techDayPicker" class="text-xs font-bold text-slate-600">اليوم:</label>
+          <input type="date" id="techDayPicker" onchange="renderDayCases()" class="border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+          <span id="techDayArBadge" class="bg-sky-50 text-sky-900 border border-sky-200 font-bold text-xs px-3 py-2 rounded-xl">--</span>
+        </div>
+      </div>
+
+      <div id="techCasesList" class="space-y-3"></div>
+    </main>
+  </div>
+
+  <!-- نافذة تقرير الفني -->
+  <div id="techReportModal" class="fixed inset-0 bg-slate-900/70 z-50 hidden items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden my-auto border border-sky-100">
+      <div class="bg-[#071936] text-white p-4 sm:p-5 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" onerror="this.style.display='none';document.getElementById('repLogoFallback').classList.remove('hidden');" class="w-14 h-14 object-contain rounded-2xl bg-white/5 p-1">
+          <div id="repLogoFallback" class="hidden w-12 h-12 bg-white/15 rounded-2xl flex items-center justify-center text-xl font-extrabold">HC</div>
+          <div>
+            <div class="text-base sm:text-lg font-extrabold">HYDRO CONTROL • أمان الدار</div>
+            <div class="text-xs text-sky-200">تقرير فحص وإتمام زيارة عميل</div>
+          </div>
+        </div>
+        <button type="button" onclick="closeReportModal()" class="text-white/80 hover:text-white font-bold text-xl px-2">✕</button>
+      </div>
+
+      <form onsubmit="submitTechReport(event)" class="p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
+        <input type="hidden" id="trCaseId">
+
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+          <div><span class="text-slate-500">العميل:</span> <strong id="trClientName" class="text-slate-800 mr-1"></strong></div>
+          <div><span class="text-slate-500">رقم العميل:</span> <strong id="trClientPhone" dir="ltr" class="text-sky-700 mr-1"></strong></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">اسم الفني</label>
+            <input type="text" id="trTechName" readonly class="w-full border border-slate-200 bg-slate-100 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">التاريخ</label>
+            <input type="date" id="trDate" required class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+          <div>
+            <label class="block font-bold text-slate-700 mb-1">الوقت</label>
+            <input type="text" id="trTime" maxlength="30" class="w-full border border-slate-300 rounded-xl px-3 py-2 font-bold">
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <label class="block font-extrabold text-slate-800">خانات الفحص (صح / غلط)</label>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">التغذية سخن</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkHot" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkHot" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblHot" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">التغذية بارد</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkCold" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkCold" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblCold" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+
+          <div class="border border-slate-200 rounded-2xl p-3 bg-slate-50/60">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-slate-800">الصرف</span>
+              <div class="flex items-center gap-2">
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-emerald-700">
+                  <input type="radio" name="chkDrain" value="صح" checked onchange="refreshLeakLabels()"> <span>صح</span>
+                </label>
+                <label class="cursor-pointer flex items-center gap-1 bg-white border border-slate-300 px-3 py-1.5 rounded-xl font-bold text-rose-700">
+                  <input type="radio" name="chkDrain" value="غلط" onchange="refreshLeakLabels()"> <span>غلط</span>
+                </label>
+              </div>
+            </div>
+            <p id="lblDrain" class="text-xs font-extrabold text-emerald-700 mt-1.5">سليم</p>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-slate-700 mb-1">ملاحظات الفني</label>
+          <textarea id="trNotes" rows="3" maxlength="500" placeholder="اكتب ملاحظات الفحص ومكان التسريب إن وجد..." class="w-full border border-slate-300 rounded-xl px-3.5 py-2 focus:outline-none focus:border-sky-500"></textarea>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <button type="button" onclick="printReportPDF()" class="bg-sky-600 hover:bg-sky-700 text-white font-bold py-2.5 px-3 rounded-xl transition">تقرير PDF</button>
+          <button type="button" onclick="saveReportImage()" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-3 rounded-xl transition">تقرير صورة (PNG)</button>
+        </div>
+
+        <button type="submit" id="trSubmitBtn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-3 rounded-xl shadow-md transition">
+          إرسال للعميل على رقمه وإنهاء الحالة
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="printArea" class="hidden"></div>
+
+  <script>
+    
+
+    const ENDPOINT = "https://script.google.com/macros/s/AKfycbzsJ7iQlSL2ppYn8eFD4deRLzIqzkCK-ycxiFJdXHVAjBB65yejVmLEyd7BBLcvB1Vz/exec";
+    let TOKEN = localStorage.getItem('hc_tech_token') || '';
+    const params = new URLSearchParams(window.location.search);
+    let techName = '';
+    const prefillTech = String(params.get('tech') || '').trim();
+    let casesList = [];
+
+    document.getElementById('techDayPicker').value = getTodayISO();
+    if (TOKEN) { loadTechCases(); } else { showTechLogin(); }
+
+    function getTodayISO() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    function getArabicDay(iso) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return '';
+      const [y, m, d] = iso.split('-').map(Number);
+      const days = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+      return days[new Date(y, m - 1, d).getDay()] || '';
+    }
+
+    function showTechLogin() {
+      document.getElementById('techLogin').classList.remove('hidden');
+      document.getElementById('tlName').value = prefillTech;
+    }
+    async function techApi(action, data) {
+      const r = await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'api', token: TOKEN, action, data: data || {} }) });
+      return r.json();
+    }
+    function logoutTech() { TOKEN = ''; localStorage.removeItem('hc_tech_token'); casesList = []; techName = ''; renderDayCases(); showTechLogin(); }
+    async function doTechLogin() {
+      const err = document.getElementById('tlErr'); err.classList.add('hidden');
+      try {
+        const r = await (await fetch(ENDPOINT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ op: 'auth', action: 'login', a: document.getElementById('tlName').value, b: document.getElementById('tlPass').value }) })).json();
+        if (!r.token || r.error || r.role !== 'tech') { err.textContent = r.error || 'الصفحة دى للفنيين بس.'; err.classList.remove('hidden'); return; }
+        TOKEN = r.token; localStorage.setItem('hc_tech_token', TOKEN); document.getElementById('tlPass').value = '';
+        await loadTechCases();
+      } catch (e) { err.textContent = 'مفيش اتصال، جرّب تانى.'; err.classList.remove('hidden'); }
+    }
+    async function loadTechCases() {
+      if (!TOKEN) { showTechLogin(); return; }
+      try {
+        const data = await techApi('getAll');
+        if (data.error === 'auth' || data.role !== 'tech') { TOKEN = ''; localStorage.removeItem('hc_tech_token'); showTechLogin(); return; }
+        techName = data.name;
+        document.getElementById('techNameBadge').textContent = techName;
+        document.getElementById('lockedTechTitle').textContent = techName;
+        casesList = Array.isArray(data.cases) ? data.cases : [];
+        document.getElementById('techLogin').classList.add('hidden');
+        renderDayCases();
+      } catch (err) {
+        alert("تعذر تحميل مواعيد اليوم.");
+      }
+    }
+
+    function renderDayCases() {
+      const dayVal = document.getElementById('techDayPicker').value || getTodayISO();
+      document.getElementById('techDayArBadge').textContent = getArabicDay(dayVal) || '--';
+
+      const todayCases = casesList.filter(c =>
+        c.status === 'pending' &&
+        String(c.date || '').slice(0, 10) === dayVal
+      );
+
+      const list = document.getElementById('techCasesList');
+      if (!todayCases.length) {
+        list.innerHTML = `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm font-bold">لا توجد مواعيد مسجلة لك في هذا اليوم (${dayVal}).</div>`;
+        return;
+      }
+
+      list.innerHTML = todayCases.map(c => {
+        const safeLoc = c.location && /^https?:\/\//i.test(c.location.trim()) ? c.location.trim() : '';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="bg-sky-50 border-b border-sky-100 px-4 py-2 flex items-center justify-between text-xs font-extrabold text-sky-900">
+              <span>📅 ${getArabicDay(dayVal)} <span dir="ltr">${dayVal}</span></span>
+              ${c.time ? `<span class="bg-white text-sky-700 px-2.5 py-0.5 rounded-md border border-sky-200">⏰ ${c.time}</span>` : ''}
+            </div>
+            <div class="p-4 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <h3 class="font-extrabold text-slate-800 text-base">${escapeHtml(c.name)}</h3>
+                <a href="tel:${escapeHtml(c.phone)}" class="text-xs font-bold bg-sky-50 text-sky-700 px-3 py-1 rounded-lg" dir="ltr">${escapeHtml(c.phone)}</a>
+              </div>
+              ${c.address ? `<p class="text-xs text-slate-600">📍 ${escapeHtml(c.address)}</p>` : ''}
+              ${c.notes ? `<p class="text-xs text-slate-500 bg-slate-50 p-2.5 rounded-xl">📝 ${escapeHtml(c.notes)}</p>` : ''}
+              <div class="flex flex-wrap items-center gap-2 pt-1">
+                ${safeLoc ? `<a href="${safeLoc}" target="_blank" rel="noopener noreferrer" class="bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold px-3 py-2 rounded-xl transition">فتح اللوكيشن</a>` : ''}
+                <button type="button" onclick="openReportModal('${escapeHtml(c.id)}')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm py-2.5 px-4 rounded-xl shadow-sm transition">
+                  إنهاء العميل وكتابة التقرير
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+    }
+
+    function radioVal(name) {
+      const el = document.querySelector(`input[name="${name}"]:checked`);
+      return el ? el.value : 'صح';
+    }
+
+    function refreshLeakLabels() {
+      [['chkHot', 'lblHot'], ['chkCold', 'lblCold'], ['chkDrain', 'lblDrain']].forEach(([rName, lId]) => {
+        const isWrong = radioVal(rName) === 'غلط';
+        const el = document.getElementById(lId);
+        el.textContent = isWrong ? 'يوجد تسريب' : 'سليم';
+        el.className = `text-xs font-extrabold mt-1.5 ${isWrong ? 'text-rose-600' : 'text-emerald-700'}`;
+      });
+    }
+
+    function openReportModal(id) {
+      const c = casesList.find(x => String(x.id) === String(id));
+      if (!c) return;
+      document.getElementById('trCaseId').value = c.id;
+      document.getElementById('trClientName').textContent = c.name || 'عميل';
+      document.getElementById('trClientPhone').textContent = c.phone || '';
+      document.getElementById('trTechName').value = techName;
+      document.getElementById('trDate').value = String(c.date || '').slice(0, 10) || getTodayISO();
+      document.getElementById('trTime').value = c.time || '';
+      document.getElementById('trNotes').value = '';
+      document.querySelector('input[name="chkHot"][value="صح"]').checked = true;
+      document.querySelector('input[name="chkCold"][value="صح"]').checked = true;
+      document.querySelector('input[name="chkDrain"][value="صح"]').checked = true;
+      refreshLeakLabels();
+
+      const m = document.getElementById('techReportModal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeReportModal() {
+      const m = document.getElementById('techReportModal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function getReportPayload() {
+      const id = document.getElementById('trCaseId').value;
+      const c = casesList.find(x => String(x.id) === String(id)) || {};
+      const dateStr = document.getElementById('trDate').value || getTodayISO();
+      const timeStr = document.getElementById('trTime').value.trim() || '-';
+      const hot = radioVal('chkHot');
+      const cold = radioVal('chkCold');
+      const drain = radioVal('chkDrain');
+      const notes = document.getElementById('trNotes').value.trim();
+
+      return {
+        caseObj: c,
+        clientName: c.name || 'عميل',
+        clientPhone: c.phone || '',
+        techName: techName,
+        dateStr: dateStr,
+        dayName: getArabicDay(dateStr),
+        timeStr: timeStr,
+        hotText: hot === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        coldText: cold === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        drainText: drain === 'غلط' ? 'غلط — يوجد تسريب' : 'صح — سليم',
+        isHotBad: hot === 'غلط',
+        isColdBad: cold === 'غلط',
+        isDrainBad: drain === 'غلط',
+        notes: notes
+      };
+    }
+
+    function buildReportCard(rep) {
+      const area = document.getElementById('printArea');
+      area.classList.remove('hidden');
+      area.innerHTML = `
+        <div id="techReportCard" style="font-family:'Cairo',sans-serif;direction:rtl;background:#ffffff;border:2px solid #071936;border-radius:18px;padding:20px;max-width:680px;margin:0 auto;color:#0f172a;">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#071936;color:#fff;padding:14px 18px;border-radius:14px;margin-bottom:14px;">
+            <div style="display:flex;align-items:center;gap:12px;">
+              <img src="logo.jpg" alt="HYDRO CONTROL - أمان الدار" style="width:52px;height:52px;object-fit:contain;border-radius:10px;background:rgba(255,255,255,0.06);padding:3px;">
+              <div>
+                <div style="font-weight:800;font-size:17px;">HYDRO CONTROL • أمان الدار</div>
+                <div style="font-size:12px;color:#bae6fd;">تقرير فحص ومتابعة فنية</div>
+              </div>
+            </div>
+            <div style="font-size:12px;font-weight:700;" dir="ltr">${escapeHtml(rep.dateStr)}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:14px;font-size:13px;">
+            <div><strong>العميل:</strong> ${escapeHtml(rep.clientName)}</div>
+            <div><strong>رقم العميل:</strong> <span dir="ltr">${escapeHtml(rep.clientPhone || '-')}</span></div>
+            <div><strong>الفني:</strong> ${escapeHtml(rep.techName)}</div>
+            <div><strong>التاريخ والوقت:</strong> ${escapeHtml(rep.dayName)} ${escapeHtml(rep.dateStr)} | ${escapeHtml(rep.timeStr)}</div>
+          </div>
+          <div style="border:1px solid #cbd5e1;border-radius:12px;overflow:hidden;margin-bottom:14px;font-size:13px;">
+            <div style="background:#f1f5f9;padding:10px 14px;font-weight:800;border-bottom:1px solid #cbd5e1;">نتيجة الفحص الفني</div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+              <span><strong>التغذية سخن</strong></span>
+              <span style="font-weight:800;color:${rep.isHotBad ? '#be123c' : '#047857'};">${escapeHtml(rep.hotText)}</span>
+            </div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;border-bottom:1px solid #e2e8f0;">
+              <span><strong>التغذية بارد</strong></span>
+              <span style="font-weight:800;color:${rep.isColdBad ? '#be123c' : '#047857'};">${escapeHtml(rep.coldText)}</span>
+            </div>
+            <div style="padding:10px 14px;display:flex;justify-content:space-between;">
+              <span><strong>الصرف</strong></span>
+              <span style="font-weight:800;color:${rep.isDrainBad ? '#be123c' : '#047857'};">${escapeHtml(rep.drainText)}</span>
+            </div>
+          </div>
+          <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:12px;font-size:13px;">
+            <div style="font-weight:800;color:#92400e;margin-bottom:4px;">ملاحظات الفني:</div>
+            <div style="white-space:pre-line;">${escapeHtml(rep.notes || 'لا توجد ملاحظات إضافية.')}</div>
+          </div>
+        </div>
+      `;
+      return document.getElementById('techReportCard');
+    }
+
+    function printReportPDF() {
+      buildReportCard(getReportPayload());
+      window.print();
+    }
+
+    async function saveReportImage() {
+      const rep = getReportPayload();
+      const card = buildReportCard(rep);
+      if (typeof html2canvas !== 'function' || !card) return;
+      try {
+        const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+        const a = document.createElement('a');
+        a.download = `تقرير_هايدرو_كنترول_${rep.clientPhone || rep.dateStr}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } finally {
+        document.getElementById('printArea').classList.add('hidden');
+      }
+    }
+
+    function toWaEgypt(phone) {
+      const d = String(phone || '').replace(/[^\d]/g, '');
+      if (/^01[0125]\d{8}$/.test(d)) return '2' + d;
+      if (/^201[0125]\d{8}$/.test(d)) return d;
+      return '';
+    }
+
+    async function submitTechReport(e) {
+      e.preventDefault();
+      const rep = getReportPayload();
+      const caseId = document.getElementById('trCaseId').value;
+      const btn = document.getElementById('trSubmitBtn');
+
+      const mergedNotes = [
+        rep.caseObj.notes || '',
+        `[تقرير فني - ${rep.techName} | ${rep.dateStr} | ${rep.timeStr}]`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join(' | ');
+
+      btn.disabled = true;
+      btn.textContent = "جاري حفظ التقرير...";
+
+      try {
+        const card = buildReportCard(rep);
+        if (typeof html2canvas === 'function' && card) {
+          const canvas = await html2canvas(card, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          const dl = document.createElement('a');
+          dl.download = `تقرير_هايدرو_كنترول_${rep.clientPhone || rep.dateStr}.png`;
+          dl.href = canvas.toDataURL('image/png');
+          document.body.appendChild(dl);
+          dl.click();
+          document.body.removeChild(dl);
+          if (navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+            const blob = await new Promise(r => canvas.toBlob(r, 'image/png'));
+            if (blob) await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+          }
+        }
+      } finally {
+        document.getElementById('printArea').classList.add('hidden');
+      }
+
+      try {
+        const rr = await techApi('saveReport', { id: caseId, leakHot: radioVal('chkHot'), leakCold: radioVal('chkCold'), leakDrain: radioVal('chkDrain'), notes: rep.notes, finish: true, date: rep.dateStr, time: rep.timeStr, mergedNotes });
+        if (rr.error === 'auth') { TOKEN = ''; localStorage.removeItem('hc_tech_token'); closeReportModal(); showTechLogin(); return; }
+        if (rr.error) { alert(rr.error); return; }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "إرسال للعميل على رقمه وإنهاء الحالة";
+      }
+
+      closeReportModal();
+      await loadTechCases();
+
+      const waNum = toWaEgypt(rep.clientPhone);
+      const txt = [
+        `HYDRO CONTROL - أمان الدار | تقرير فحص`,
+        `العميل: ${rep.clientName}`,
+        `الفني: ${rep.techName}`,
+        `التاريخ: ${rep.dayName} ${rep.dateStr}`,
+        `الوقت: ${rep.timeStr}`,
+        `التغذية سخن: ${rep.hotText}`,
+        `التغذية بارد: ${rep.coldText}`,
+        `الصرف: ${rep.drainText}`,
+        rep.notes ? `ملاحظات الفني: ${rep.notes}` : ''
+      ].filter(Boolean).join('\n');
+
+      if (waNum) {
+        const url = `https://api.whatsapp.com/send?phone=${waNum}&text=${encodeURIComponent(txt)}`;
+        if (!window.open(url, '_blank', 'noopener,noreferrer')) {
+          window.location.href = url;
+        }
+      }
+    }
+  
+  </script>
+</body>
+</html>
